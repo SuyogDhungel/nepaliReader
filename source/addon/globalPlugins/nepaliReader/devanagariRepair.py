@@ -1249,6 +1249,8 @@ def repairIn(text, pdf=False, brokenDoc=False):
 		# that letter swaps turn into a common word (बालबाललका -> बालबालिका), get the full repair
 		# (2.0.9; 1.8.2 changed 5 of 250 correct lines, 2.1.0 changed 118 by swapping letters in
 		# correct words: नसकेको -> सिकेको, दिनुभयो -> दर्नुभयो)
+		if isExact(text):
+			return text  # (the PDF's own text, rebuilt exactly: nothing to look for in it)
 		return repair(text, broken=True if (isBroken(text) or _swapEvidence(text)) else None)
 	return repairTyped(text)
 
@@ -1497,6 +1499,8 @@ def _swapEvidence(text):
 		core = _core(tok)
 		if len(core) < 4 or not _DEVANAGARI.search(core) or glyphOrder.known(core):
 			continue
+		if _EXACT and (tok in _EXACT or core in _EXACT):
+			continue  # (a word rebuilt exactly from the PDF is no evidence of swapped glyphs)
 		r = _swapReadingOf(core)
 		if r and glyphOrder.frequency(r) >= 60:
 			return True

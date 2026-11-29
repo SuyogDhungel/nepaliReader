@@ -1,12 +1,12 @@
 # Nepali Reader for NVDA
 
-[![Download Add-on](https://img.shields.io/badge/Download-nepaliReader--2.2.1.nvda--addon-brightgreen?style=for-the-badge)](https://github.com/SuyogDhungel/nepaliReader/releases/download/v2.2.1/nepaliReader-2.2.1.nvda-addon)
+[![Download Add-on](https://img.shields.io/badge/Download-nepaliReader--2.2.2.nvda--addon-brightgreen?style=for-the-badge)](https://github.com/SuyogDhungel/nepaliReader/releases/download/v2.2.2/nepaliReader-2.2.2.nvda-addon)
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](LICENSE)
 [![NVDA Compatibility](https://img.shields.io/badge/NVDA-2024.1%20to%202026.2-purple.svg)](https://www.nvaccess.org/)
 
 **Nepali Reader** is a free, open-source add-on for the NVDA screen reader. It makes NVDA read Nepali documents correctly: Preeti and other old Nepali fonts, and PDFs whose Nepali text comes out jumbled. Everything works offline.
 
-**Latest version: 2.2.1** · [Download](https://github.com/SuyogDhungel/nepaliReader/releases/download/v2.2.1/nepaliReader-2.2.1.nvda-addon) · [What changed](CHANGELOG.md)
+**Latest version: 2.2.2** · [Download](https://github.com/SuyogDhungel/nepaliReader/releases/download/v2.2.2/nepaliReader-2.2.2.nvda-addon) · [What changed](CHANGELOG.md)
 
 ---
 
@@ -21,6 +21,15 @@ Blind and visually impaired computer users in Nepal meet three problems in every
 Nepali Reader fixes all three. For a PDF it reads the PDF file itself, the letters the page actually draws, so NVDA says what is printed.
 
 ---
+
+## What's new in 2.2.2
+
+* **Every way of reading says the same:** moving by character, word or line, and selecting, give the same text in the same order as reading the whole line, in Preeti and in Unicode PDFs.
+* **Letters in the right order:** moving by character follows the line as it is read, also in PDFs that store their text in an unusual order.
+* **English words stay English** when moving by word in a Nepali PDF.
+* **Words the PDF viewer cuts or reorders** are read as printed.
+* **Faster:** moving line by line, word by word and character by character in PDFs responds much quicker, with the same accurate text.
+* **Ready within seconds:** a PDF opened for the first time is ready within a few seconds, also while you are already reading. After that there is no lag.
 
 ## What's new in 2.2.1
 
@@ -40,7 +49,7 @@ Details: [CHANGELOG.md](CHANGELOG.md).
 
 ## Download and install
 
-1. Download **[nepaliReader-2.2.1.nvda-addon](https://github.com/SuyogDhungel/nepaliReader/releases/download/v2.2.1/nepaliReader-2.2.1.nvda-addon)** (from the [Releases page](https://github.com/SuyogDhungel/nepaliReader/releases)).
+1. Download **[nepaliReader-2.2.2.nvda-addon](https://github.com/SuyogDhungel/nepaliReader/releases/download/v2.2.2/nepaliReader-2.2.2.nvda-addon)** (from the [Releases page](https://github.com/SuyogDhungel/nepaliReader/releases)).
 2. Open your **Downloads** folder and press **Enter** on the file.
 3. NVDA asks whether to install the add-on (or to update it, if an older version is installed). Press **Yes** (`Alt+Y`).
 4. When NVDA offers to restart, choose **Yes**.
@@ -124,7 +133,7 @@ NVDA menu → Preferences → Settings → **Nepali Reader** (or `NVDA+Ctrl+L`):
 * **Numbers and dates** like `२०७५`, `१.`, `(१)` are spoken in Nepali.
 * **Voices:** converted text is marked as Nepali, so NVDA can switch to a Nepali voice: eSpeak NG (built in), Hear2Read, or a voice through the **MultiLang** add-on. Keep *Automatic language switching* on in NVDA's voice settings.
 
-The first time you open a long PDF, the add-on reads the file in the background. A small notice takes under a second; a 430-page book takes about a minute. You can read straight away. The work pauses whenever you press a key, so NVDA stays quick. The result is saved, so the next time is instant.
+The first time you open a PDF, the add-on reads the file in the background. It is ready within a few seconds; a long PDF is ready after its first pages, and the rest is read in the background. You can read straight away, and NVDA stays quick. The result is saved, so the next time is instant.
 
 ---
 
