@@ -95,6 +95,9 @@ CONTEXT_SECONDS = 300.0  # a window stays "known legacy" this long after confirm
 CHECK_INTERVAL = 0.2     # seconds between "is this a web page" lookups
 VISUAL_SLOW = 0.05       # a screen check slower than this is switched off for that window class for a minute
 PDF_FIRST_WAIT = 0.3     # the longest NVDA waits, once per PDF, for the file's text (a PDF read before)
+# characters a PDF viewer shows that are not seen or heard: a joiner the PDF has instead of a
+# space (सरकारी\u200dनिकाय), a soft hyphen
+_INVISIBLE = "\u200b\u200c\u200d\u2060\ufeff\u00ad"
 # Brave/Chrome put their status message in front of the first line of a PDF
 _VIEWER_PREFIXES = ("Finished loading PDF", "Loading PDF")
 QUIET_AFTER_KEY = 0.2    # background work rests this long after each key and each thing NVDA says
@@ -1047,6 +1050,14 @@ class _Yield:
 		elif now - self.last >= self.work:
 			time.sleep(self.rest)
 			self.last = time.perf_counter()
+
+
+def _eagerPause(stopped=None):
+	"""The pause for the first index of a PDF being read: until it is there, words and letters can
+	only be guessed (a user who starts reading at once kept the work resting and heard guesses for a
+	minute). It rests only while NVDA answers a key (60 ms) and takes a short turn at least every
+	0.3 s: ready in about two seconds, and every key still answered at once."""
+	return _Yield(stopped=stopped, quiet=0.06, maxWait=0.3, work=0.02, rest=0.01)
 
 
 def _cacheDir():
@@ -3329,9 +3340,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		"""The word of the PDF's real text that the character at `rel` of the viewer's line belongs
 		to, as (start, end) in the line (with its trailing spaces), or None."""
 		for s, e in self._docWordSpans(idx, lineText):
+			# (with the spaces after it, and a joiner the PDF has in place of a space: the next
+			# word does not start on it again)
+			while e < len(lineText) and (lineText[e] in " \t\xa0" or lineText[e] in _INVISIBLE):
+				e += 1
 			if s <= rel < e:
-				while e < len(lineText) and lineText[e] in " \t\xa0":
-					e += 1
 				return (s, e)
 		return None
 
@@ -3380,18 +3393,21 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		return spans
 
 	def _realCharOffsets(self, ti, offset, res, orig):
-		"""(start, end) of the character at `offset` with a space the viewer put inside a word of the
-		PDF taken in ("ko| fu]" for प्रयोग, "xg' ]" for हुने), so moving by character never stops
-		on a space line reading does not have; or None to keep the viewer's character."""
+		"""(start, end) of the character at `offset` with what is not a letter of its own taken in:
+		a character the PDF does not show (a joiner in place of a space, सरकारी\u200dनिकाय), and a
+		space the viewer put inside a word of the PDF ("ko| fu]" for प्रयोग, "xg' ]" for हुने).
+		Moving by character then never stops where nothing would be said, or on a space line
+		reading does not have. None to keep the viewer's character."""
 		start, end = res[0], res[1]
 		if end <= start:
 			return None
 		idx = self._readyIndex(getattr(ti, "obj", None))
 		if idx is None:
 			return None
-		# (one short look first: only a space here or right after it needs the line)
+		# (one short look first: only a space or a hidden character here or right after it needs
+		# the line)
 		near = ti._getTextRange(start, end + 1)
-		if not near or not any(ch in " \xa0" for ch in near):
+		if not near or not any(ch in " \xa0" or ch in _INVISIBLE for ch in near):
 			return None
 		lineStart, lineEnd = ti._getLineOffsets(offset)
 		if not (lineStart <= start < end <= lineEnd) or lineEnd - lineStart > 4000:
@@ -3400,27 +3416,43 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if not lineText or len(lineText) != lineEnd - lineStart:
 			return None
 		a, b = start - lineStart, end - lineStart
+		changed = False
+		if all(ch in _INVISIBLE for ch in lineText[a:b]):
+			# a hidden character: with the character before it
+			i = a
+			while i > 0 and lineText[i - 1] in _INVISIBLE:
+				i -= 1
+			if i == 0 or lineText[i - 1] in "\r\n":
+				return None
+			a = orig(ti, lineStart + i - 1)[0] - lineStart
+			changed = True
+		j = b
+		while j < len(lineText) and lineText[j] in _INVISIBLE:
+			j += 1
+		if j > b:
+			b = j
+			changed = True
 		here = lineText[a:b]
+		gap = " \xa0" + _INVISIBLE
 		for s, e in self._docWordSpans(idx, lineText):
 			if not (s <= a < e):
 				continue
 			j = b
-			while j < e and lineText[j] in " \xa0":
+			while j < e and lineText[j] in gap:
 				j += 1
-			if not here.strip(" \xa0"):
+			if not here.strip(gap):
 				# a space inside the word: one character with the one before it
 				i = a
-				while i > s and lineText[i - 1] in " \xa0":
+				while i > s and lineText[i - 1] in gap:
 					i -= 1
-				if i <= s:
-					return None
-				ps = orig(ti, lineStart + i - 1)[0]
-				return (ps, lineStart + j) if j < e else None
+				if i > s and j < e:
+					return (orig(ti, lineStart + i - 1)[0], lineStart + j)
+				break
 			if b < j < e:
 				# the character before a space inside the word: the space with it
-				return (start, lineStart + j)
-			return None
-		return None
+				return (lineStart + a, lineStart + j)
+			break
+		return (lineStart + a, lineStart + b) if changed else None
 
 	@staticmethod
 	def _spansAt(idx, lineText, p, h):
@@ -3742,21 +3774,20 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			if idx is None:
 				t0 = time.monotonic()
 				pause = _Yield(stopped=stopped)
-				# the first index of the PDF being read is made without long rests: until it is
-				# there, words and letters can only be guessed (a user who starts reading at once
-				# kept the work resting and heard guesses for a minute). It rests only while NVDA
-				# answers a key (60 ms) and takes a short turn at least every 0.3 s
-				eager = _Yield(stopped=stopped, quiet=0.06, maxWait=0.3, work=0.02, rest=0.01)
+				eager = _eagerPause(stopped)
 				if len(data) > 400 * 1024:
 					# a long document: the first pages first, so reading can start at once
 					try:
 						first = pdfText.DocIndex.build(data, detector=detector, pause=eager, isWord=neLexicon.isWord, maxPages=2)
 						if stopped is not None and stopped():
 							raise _Stopped()
+						first.prepare(eager)
 						st.index = first
 						st.status = "ready"
 						self._cache.clear()
 						diag.write("pdf: first pages ready in %.1f s" % (time.monotonic() - t0))
+					except _Stopped:
+						raise
 					except Exception:
 						diag.exception("first pages")
 				idx = pdfText.DocIndex.build(data, detector=detector, pause=pause if st.status == "ready" else eager, isWord=neLexicon.isWord)
@@ -3782,22 +3813,35 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 					log.debugWarning("Nepali Reader: could not save the PDF index", exc_info=True)
 			if stopped is not None and stopped():
 				raise _Stopped()
-			st.index = idx
-			st.full = True
-			st.status = "ready"
-			self._cache.clear()
-			# the tables a lookup needs, built here and not at the first key (NVDA froze for up to
-			# three seconds on a long PDF), resting while the user reads
+			# the tables a lookup needs, built before the index is used (built at the first key, NVDA
+			# froze for up to three seconds on a long PDF; built after, the first lines read were
+			# guessed): quickly for a PDF not ready yet, resting while the user reads the first
+			# pages of a long PDF
+			wasReady = st.status == "ready"
+			used = False
+			if not wasReady and len(idx.words) > 20000:
+				# a long PDF read before (its text kept): its text at once, its tables right after
+				# (they take seconds there; the text alone already reads most lines exactly)
+				st.index = idx
+				st.full = True
+				st.status = "ready"
+				self._cache.clear()
+				wasReady = used = True
 			t1 = time.monotonic()
 			try:
-				idx.prepare(_Yield(stopped=stopped))
+				idx.prepare(_Yield(stopped=stopped) if wasReady else _eagerPause(stopped))
 				_wordSetOf(idx)
 				diag.write("pdf: lookup tables ready in %.1f s" % (time.monotonic() - t1))
 			except _Stopped:
 				raise
 			except Exception:
-				# (the index stays ready: a lookup builds what it needs itself)
+				# (the index is still used: a lookup builds what it needs itself)
 				diag.exception("lookup tables")
+			if not used:
+				st.index = idx
+				st.full = True
+				st.status = "ready"
+				self._cache.clear()
 		except _Stopped:
 			# Nepali mode was switched off while this PDF was being read
 			st.status = "none"
@@ -3931,7 +3975,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				lineText, offset = ctx
 				if pdfText.keyOf(lineText) != key:
 					inLine = True
-					pieces = idx.spanAt(lineText, offset, len(_memoText(_unwrap(info)) or text))
+					n = len(_memoText(_unwrap(info)) or text)
+					pieces = idx.spanAt(lineText, offset, n)
 		if pieces is None and inLine and len(key) <= 2 and devanagariRepair.hasDevanagari(text):
 			# a letter or two of damaged Unicode text whose line is not found: anywhere in the
 			# document they could be part of any word (घ of घटनाहरू read as घाइते)
@@ -3979,8 +4024,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		j = len(text)
 		while j > i and (text[j - 1].isspace() or not pdfText.keyOf(text[j - 1])):
 			j -= 1
-		lead = text[:i]
-		trail = text[j:]
+		# (a hidden joiner the PDF has in place of a space is not kept: line reading has none)
+		lead = "".join(ch for ch in text[:i] if ch not in _INVISIBLE)
+		trail = "".join(ch for ch in text[j:] if ch not in _INVISIBLE)
 		result_text = lead + " ".join(out) + trail
 		if devanagariRepair.hasDevanagari(result_text):
 			result_text = devanagariRepair.cleanShuffled(result_text)
@@ -4107,8 +4153,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			fg = api.getForegroundObject()
 			if not fg:
 				return None
+			# (the window's title is asked from the application: kept for a quarter of a second for
+			# the same window - one key read asked for it up to ten times)
+			now = time.monotonic()
+			memo = getattr(self, "_fgMemo", None)
+			if memo is not None and memo[0] is fg and now - memo[1] < 0.25:
+				return memo[2]
 			title = (fg.name or "").strip()
-			return (fg.windowHandle, title)
+			key = (fg.windowHandle, title)
+			self._fgMemo = (fg, now, key)
+			return key
 		except Exception:
 			return None
 

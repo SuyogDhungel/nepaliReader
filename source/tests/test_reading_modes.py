@@ -63,11 +63,12 @@ def lineBounds(pos):
 
 
 def viewerWords(ti, offset):
-	"""NVDA's own word (Uniscribe): a run of letters and digits, or one other character."""
+	"""NVDA's own word (Uniscribe): a run of letters, digits and the signs and joiners on them, or one
+	other character."""
 	a, b = ti._getLineOffsets(offset)
 	t = ti._getTextRange(a, b)
 	r = offset - a
-	for m in re.finditer(r'\w+\s*|[^\w\s]\s*|\s+', t):
+	for m in re.finditer(r'(?:[^\W_]|[\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963\u200c\u200d])+\s*|[^\w\s]\s*|_\s*|\s+', t):
 		if m.start() <= r < m.end():
 			return (a + m.start(), a + m.end())
 	return (offset, offset + 1)

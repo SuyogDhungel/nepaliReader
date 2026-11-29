@@ -1758,7 +1758,9 @@ class DocIndex:
 		The same characters, all of them, as whole words of the document, near a piece of the line
 		that is there as it is."""
 		n = len(key)
-		if n < 4:
+		if n < 4 or n > 600:
+			# (a whole paragraph the viewer gives as one line is not a label with its fill-in line:
+			# comparing its letters in every order took a key press's time)
 			return -1
 		cache = self.__dict__.setdefault("_shufCache", {})
 		got = cache.get(key)
@@ -1870,10 +1872,32 @@ class DocIndex:
 			if key in conflicts:
 				return None
 		cache = self.__dict__.setdefault("_lookupCache", {})
-		hit = cache.get(text) if self.touched is None else None  # (a copy collects the words it reads)
+		hit = cache.get(text)
 		if hit is not None:
+			# (the index words it read are kept too: a copy, and the table and heading of a word or
+			# character read, collect them - looking the line up again for every key took the time
+			# of a key press, again and again)
 			self._hint = hit[1]
+			if self.touched is not None:
+				self.touched.extend(hit[2])
 			return hit[0]
+		outer = self.touched
+		self.touched = []
+		try:
+			res = self._lookupText(text, key)
+		finally:
+			mine = self.touched
+			self.touched = outer
+		if outer is not None:
+			outer.extend(mine)
+		if self._notReady:
+			return res
+		if len(cache) > 3000:
+			cache.clear()
+		cache[text] = (res, self._hint, mine)
+		return res
+
+	def _lookupText(self, text, key):
 		self._notReady = False
 		if self.B.find(key) < 0:
 			dd = self._dropRepeats(text)
@@ -1917,11 +1941,6 @@ class DocIndex:
 				known = lambda r: sum(len(pc) for pc, ok in r if ok) if r else 0  # noqa: E731
 				if r2 and known(r2) > known(res):
 					res = r2 + [(f, False) for f in fill]
-		if self._notReady:
-			return res
-		if len(cache) > 3000:
-			cache.clear()
-		cache[text] = (res, self._hint)
 		return res
 
 	def locate(self, text, before=None, after=None, part=None, where=None):
@@ -2041,16 +2060,23 @@ class DocIndex:
 		words = [i for i, t in enumerate(toks) if t and not t.isspace()]
 		if len(words) < 2 or not any(t and all(c in _PREETI_SIGN_KEYS for c in t) and len(t) <= 3 for t in toks):
 			return text
+		keys = [matchKey(t) for t in toks]
+		B = self.B
 		for n, i in enumerate(words[1:], 1):
 			sign = toks[i]
 			if not all(c in _PREETI_SIGN_KEYS for c in sign) or len(sign) > 3:
 				continue
-			prev = toks[words[n - 1]]
+			w = words[n - 1]
+			prev = toks[w]
+			# (the key of the text with the sign put back: the keys of its pieces together, each
+			# piece's key made once)
+			head = "".join(keys[:w])
+			tail = "".join(keys[w + 1:i]) + "".join(keys[i + 1:])
+			sk = matchKey(sign)
 			for k in range(len(prev), 0, -1):
-				cand = toks[:words[n - 1]] + [prev[:k] + sign + prev[k:]] + toks[words[n - 1] + 1:i] + toks[i + 1:]
-				joined = "".join(cand)
-				if self.B.find(matchKey(joined)) >= 0:
-					return joined
+				if B.find(head + matchKey(prev[:k]) + sk + matchKey(prev[k:]) + tail) >= 0:
+					cand = toks[:w] + [prev[:k] + sign + prev[k:]] + toks[w + 1:i] + toks[i + 1:]
+					return "".join(cand)
 		return text
 
 	def _dropRepeats(self, text):
@@ -2061,12 +2087,14 @@ class DocIndex:
 		if n < 2 or n > 80:
 			return text
 		B = self.B
+		# (the key of each word once: the key of words together is their keys together)
+		keys = [matchKey(t) for t in toks]
 		changed = False
 		i = 0
 		while i < len(toks):
 			done = False
 			for L in range(min(len(toks) - i - 1, 20), 0, -1):
-				one = matchKey("".join(toks[i:i + L]))
+				one = "".join(keys[i:i + L])
 				if len(one) < 3 or (L == 1 and len(one) < 4):
 					continue
 				# the copy that follows: the same letters, possibly split into words differently,
@@ -2076,7 +2104,7 @@ class DocIndex:
 				j = i + L
 				cut = None  # (token index, characters of it that belong to the copy)
 				while j < len(toks) and len(acc) < len(one):
-					k = matchKey(toks[j])
+					k = keys[j]
 					if one.startswith(acc + k):
 						acc += k
 						j += 1
@@ -2096,9 +2124,12 @@ class DocIndex:
 					continue  # the document itself has it twice, or this is not the document's text
 				if cut is not None:
 					toks[cut[0]] = toks[cut[0]][cut[1]:]
+					keys[cut[0]] = matchKey(toks[cut[0]])
 					del toks[i + L:cut[0]]
+					del keys[i + L:cut[0]]
 				else:
 					del toks[i + L:j]
+					del keys[i + L:j]
 				changed = done = True
 				break
 			if not done:
@@ -2537,6 +2568,10 @@ class DocIndex:
 			if not k or k in self._byKey or self._byBag.get(movementKey(k)) is not None or self._byZeroGet(k) is not None:
 				toks.append(t)
 				continue
+			if len(t) > 40 or _FILLER.match(t):
+				# (a fill-in line of dots, or a run too long to be words glued together)
+				toks.append(t)
+				continue
 			split = False
 			for j in range(len(t) - 1, 3, -1):
 				if matchKey(t[:j]) in self._byKey:
@@ -2564,6 +2599,7 @@ class DocIndex:
 		out = []
 		found = 0
 		i = 0
+		tkeys = [matchKey(t) for t in toks]  # (each piece's key once: pieces together, keys together)
 		while i < len(toks):
 			done = False
 			# at most three pieces together (four joined ० ० ० into ०००, झापा गौरादह into one word)
@@ -2574,7 +2610,7 @@ class DocIndex:
 				has_digits = any(any(c.isdigit() or "\u0966" <= c <= "\u096f" for c in t) for t in span_toks)
 				if span > 1 and has_digits:
 					continue
-				k = matchKey("".join(span_toks))
+				k = "".join(tkeys[i:i + span])
 				if not k:
 					continue
 				f = None if k in self._ambiguousKeys else (self._byKey.get(k) or self._byBag.get(movementKey(k)) or self._byZeroGet(k))
@@ -2611,7 +2647,7 @@ class DocIndex:
 				for span in (3, 2):
 					if i + span > len(toks) or any(_FILLER.match(t) for t in toks[i:i + span]):
 						continue
-					k = matchKey("".join(toks[i:i + span]))
+					k = "".join(tkeys[i:i + span])
 					p = self.B.find(k) if len(k) >= 4 else -1
 					if p < 0:
 						continue
@@ -2631,7 +2667,7 @@ class DocIndex:
 				for span in (3, 2, 1):
 					if i + span > len(toks) or any(_FILLER.match(t) for t in toks[i:i + span]):
 						continue
-					k = matchKey("".join(toks[i:i + span]))
+					k = "".join(tkeys[i:i + span])
 					if len(k) < (3 if span > 1 else 4) or not any(c.isalpha() for c in k):
 						continue
 					p = self._sortedWord(k)

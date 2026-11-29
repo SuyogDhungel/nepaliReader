@@ -28,7 +28,8 @@ Nepali Reader fixes all three. For a PDF it reads the PDF file itself, the lette
 * **Letters in the right order:** moving by character follows the line as it is read, also in PDFs that store their text in an unusual order.
 * **English words stay English** when moving by word in a Nepali PDF.
 * **Words the PDF viewer cuts or reorders** are read as printed.
-* **Ready sooner:** a PDF opened for the first time is ready much sooner, also while you are already reading.
+* **Faster:** moving line by line, word by word and character by character in PDFs responds much quicker, with the same accurate text.
+* **Ready within seconds:** a PDF opened for the first time is ready within a few seconds, also while you are already reading. After that there is no lag.
 
 ## What's new in 2.2.1
 
@@ -132,7 +133,7 @@ NVDA menu → Preferences → Settings → **Nepali Reader** (or `NVDA+Ctrl+L`):
 * **Numbers and dates** like `२०७५`, `१.`, `(१)` are spoken in Nepali.
 * **Voices:** converted text is marked as Nepali, so NVDA can switch to a Nepali voice: eSpeak NG (built in), Hear2Read, or a voice through the **MultiLang** add-on. Keep *Automatic language switching* on in NVDA's voice settings.
 
-The first time you open a long PDF, the add-on reads the file in the background. A small notice takes under a second; a 430-page book takes about a minute. You can read straight away. The work pauses whenever you press a key, so NVDA stays quick. The result is saved, so the next time is instant.
+The first time you open a PDF, the add-on reads the file in the background. It is ready within a few seconds; a long PDF is ready after its first pages, and the rest is read in the background. You can read straight away, and NVDA stays quick. The result is saved, so the next time is instant.
 
 ---
 

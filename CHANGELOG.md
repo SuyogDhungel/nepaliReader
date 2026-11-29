@@ -2,10 +2,10 @@
 
 All notable changes to the **Nepali Reader** NVDA add-on are documented here.
 
-## [2.2.2] - 2026-11-26
+## [2.2.2] - 2026-11-29
 
 ### Reading
-- Reading by character, by word and by line, and selecting, now always give the same text in the
+- Reading by character, by word and by line, and selecting, now give the same text in the
   same order, in Preeti and in Unicode PDFs.
 - Moving by character says the letters in the order the line is read, also in PDFs that store
   their text in an unusual order, and no longer stops on a space the viewer puts inside a word.
@@ -15,12 +15,16 @@ All notable changes to the **Nepali Reader** NVDA add-on are documented here.
   line drawn through them, are read as printed, by line, by word and by character.
 - Moving by character over a short i (ि), or over a vowel sign after the nasal sign (ं), says each
   sign once.
-- Moving word by word no longer says part of a word twice.
+- Moving word by word no longer says part of a word twice, also in PDFs that have hidden joining
+  characters between their words; moving by character no longer stops where nothing is said.
 
 ### Faster
-- A PDF opened for the first time is ready much sooner, also while you are already reading it.
-  Until it is ready, moving by word and by character says the same as reading the line.
-- Moving by character in a PDF asks the browser less.
+- Moving line by line, word by word and character by character in PDFs is much faster, also on
+  long and complicated lines: a line, word or character already read is not worked out again, and
+  the slow steps of finding a line in the PDF take a fraction of the time. Nothing read changes.
+- A PDF opened for the first time is ready within a few seconds, also while you are already
+  reading it (it could take minutes before). Until then, moving by word and by character says the
+  same as reading the line.
 
 ## [2.2.1] - 2026-11-25
 
