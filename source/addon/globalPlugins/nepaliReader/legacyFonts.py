@@ -115,7 +115,7 @@ PREETI_MAP = {
 	"™": "र", "œ": "त्र्", "\xa0": " ", "\xa8": "ङ्ग", "\xad": "(", "\xae": "+",
 	"\xb2": "२", "\xb3": "३", "\xb5": "झ", "\xb8": "ड्ड", "\xb9": "१", "\xba": "फ्",
 	"\xbb": "", "\xc2": "र", "\xc7": "फ्", "\xc8": "ष", "\xc9": "स", "\xca": "ष्",
-	"\xcf": "फ्", "\xd1": "ङ", "\xd4": "क्ष", "\xde": "़", "\xe8": "द्भ", "\xe9": "ङ्ग",
+	"\xcf": "फ्", "\xd1": "ङ", "\xd4": "क्ष", "\xdc": "%", "\xde": "़", "\xe8": "द्भ", "\xe9": "ङ्ग",
 	"\xec": "त्त्", "\xed": "ष", "\xf1": "ङ", "\xf8": "य्", "\xfa": "ू",
 }
 
@@ -684,7 +684,7 @@ _FONT_NAME_PATTERNS = [
 	(re.compile(r"sumod", re.I), "sumod"),
 	# Ganesh and HimChuli: Preeti layout (their glyphs in deuki.pdf match Preeti key for key).
 	# "Annapurna SIL" is a Unicode font, not the legacy Annapurna.
-	(re.compile(r"gorkhapatra|ganess|ganesh|himchuli|nayanepal|\bsun\b|acharya|kanchan|everest|annapurna(?!\s*sil)|jagadamba|rupa|shangrila", re.I), "preeti"),
+	(re.compile(r"gorkhapatra|ganess|ganesh|himchuli|nayanepal|\bsun\b|acharya|kanchan|everest|(?:annapurna|annapurn\b)(?!\s*sil)|jagadamba|rupa|shangrila|cvmahanagar|cv\s*(?:mahanagar|bihani|gadah|haha|rabin)", re.I), "preeti"),
 	(re.compile(r"kruti\s*dev|krutidev|k010|kruti", re.I), "krutidev"),
 ]
 

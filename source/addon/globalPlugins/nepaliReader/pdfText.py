@@ -46,7 +46,7 @@ NUKTA = "़"
 REPH = "र्"
 DEP_SIGNS = set("ऺऻािीुूृॄॅॆेैॉॊोौॎॏॕॖॗॢॣऀँंः़")
 INDEPENDENT = set(chr(c) for c in range(0x0904, 0x0915)) | set("ॠॡॲॳॴॵॶॷ")
-INDEX_VERSION = 38
+INDEX_VERSION = 39
 # a gap this wide (in em) after a zero-width space glyph separates two words (InDesign's condensed
 # lines: "मुक्तिनाथ हिन्दू तथा" has 0.04-0.05); a space glyph with no gap after it is drawn inside a word
 _ZSP_GAP = 0.03
@@ -2828,6 +2828,10 @@ def _wordTexts(w):
 					certain = False
 				if _PUA.search(real) or _CONTROL.search(real):
 					real = _CONTROL.sub("", _PUA.sub("", real))
+			if real and any(0x80 <= ord(ch) <= 0x9F for ch in real):
+				real = real.translate(legacyFonts._C1)
+			if "\u00dc" in (real or "") and (any(f.legacy for f, _ in segs) or any("\u0966" <= ch <= "\u096f" for t0, _ in toks for ch in t0)):
+				real = real.replace("\u00dc", "%")
 			toks.append((real, gi))
 			charGlyph.extend([gi] * len(keyOf(t)))
 			gi += 1
