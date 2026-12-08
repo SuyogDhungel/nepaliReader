@@ -244,8 +244,8 @@ def decide(text, encoding="preeti", context=False):
 		if context and hasScorable:
 			# ambiguous fragment inside a legacy document: only convert if it has ASCII letters and is not a bullet/arrow/emoji/number
 			return [(t, bool(t) and any(c.isascii() and c.isalpha() for c in t) and not isNonLegacySymbolOrEmoji(t) and not _NUM_TOKEN.match(t.strip(_STRIP)) and not _URLISH.search(t) and not isEnglishWord(_core(t))) for t, _ in scored]
-		if context and any(isPreetiSymbolNumber(t) for t, _ in scored):
-			return [(t, isPreetiSymbolNumber(t)) for t, _ in scored]
+		if (context or hasDeva) and any(isPreetiSymbolNumber(t, hasDeva=hasDeva) for t, _ in scored):
+			return [(t, isPreetiSymbolNumber(t, hasDeva=hasDeva)) for t, _ in scored]
 		return [(t, False) for t, _ in scored]
 	if context and not hasDeva:
 		wholeLine = legacy >= english and not any(
@@ -267,7 +267,7 @@ def decide(text, encoding="preeti", context=False):
 		core = _core(t)
 		if not t or t.isspace() or any("\u0900" <= c <= "\u097f" for c in t) or k in keep:
 			result.append((t, False))
-		elif isPreetiSymbolNumber(t) and (wholeLine or notEnglishLine or hasDeva or context or core.startswith("?=") or any(c in ",./÷–—" for c in t)):
+		elif isPreetiSymbolNumber(t, hasDeva=hasDeva) and (wholeLine or notEnglishLine or hasDeva or context or core.startswith("?=") or any(c in ",./÷–—" for c in t)):
 			result.append((t, True))
 		elif isNonLegacySymbolOrEmoji(t) or isNonLegacySymbolOrEmoji(core):
 			result.append((t, False))
@@ -292,7 +292,7 @@ def decide(text, encoding="preeti", context=False):
 			isBulletPrefix = (bool(re.match(r"^9[a-zA-Z]+0$", t)) or bool(_PREETI_LIST_TOKEN.match(t)) or (len(core) == 1 and core.islower() and (t[-1:] in "_).-/" or t[:1] in "([") and notEnglishLine))
 			result.append((t, bool(
 				isBulletPrefix
-				or (isPreetiSymbolNumber(t) and (notEnglishLine or hasDeva or context or core.startswith("?=") or any(c in ",./÷–—" for c in t)))
+				or (isPreetiSymbolNumber(t, hasDeva=hasDeva) and (notEnglishLine or hasDeva or context or core.startswith("?=") or any(c in ",./÷–—" for c in t)))
 				or (sc is not None and (
 					(legacy > english and _strongAlone(t, sc, encoding))
 					or (sc >= MIXED_WORD and len(_core(t)) >= 3 and not isEnglishWord(_core(t))
@@ -399,17 +399,17 @@ _NUM_TOKEN = re.compile(r"^[\$€₹#№]?\d+(?:[.,/:\-]\d+)*[%°]?$")
 # digits typed on Preeti's shifted number row: !(*) = १९८०, @)&* = २०७८, !$,&(,$$,&(,!(%÷– = १४,७९,४४,७९,१९५/–
 _PREETI_SYMNUM = re.compile(
 	r"""^
-	[\(\[]?                                     # optional opening bracket
+	[\(\[\-]?                                   # optional opening bracket (or Preeti - for ()
 	(?:\?=|[\?रुरू]\.?)?                        # optional currency prefix (?= or रु.)
 	[!@#$%^&*()0-9,./=:\u00f7\u2013\u2014\-]+   # Preeti digits, commas, dots, slashes, dashes, colons
 	(?:-?[a-zA-Z]+)?                            # optional attached Preeti suffix like -Ps
-	[\)\]]?                                     # optional closing bracket
+	[\)\]_]?                                    # optional closing bracket (or Preeti _ for ))
 	$""",
 	re.VERBOSE
 )
 
 
-def isPreetiSymbolNumber(t):
+def isPreetiSymbolNumber(t, hasDeva=False):
 	core = (t or "").strip()
 	if not core:
 		return False
@@ -430,9 +430,11 @@ def isPreetiSymbolNumber(t):
 	if not _PREETI_SYMNUM.match(core):
 		return False
 	# Ignore single repeated symbols like &&, !!, **, ##, $$, %%, ^^, @@, ((, ))
+	# unless in a Devanagari sentence where ##, @@, $$, %%, ^^, && are 2-digit Preeti numbers (३३, २२, ...)
 	non_punct = [c for c in core if c not in " \t\r\n"]
 	if len(set(non_punct)) <= 1:
-		return False
+		if not (hasDeva and len(non_punct) == 2 and non_punct[0] in "@#$%^&"):
+			return False
 	if core in ("*", "-", "–", "—", "(", ")", "[", "]", "!"):
 		return False
 	if core.startswith("(") and core.endswith(")") and len(core) == 3 and not (core[1] in "!@#$%^&*()"):

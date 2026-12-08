@@ -5520,7 +5520,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 					unknown.append((i, text))
 				continue
 			elif devanagariRepair.hasDevanagari(text):
-				if any(ch.isascii() and ch.isalpha() for ch in text) or any(detector.isPreetiSymbolNumber(w) for w in text.split()):
+				if any(ch.isascii() and ch.isalpha() for ch in text) or any(detector.isPreetiSymbolNumber(w, hasDeva=True) for w in text.split()):
 					anyKnownFont = anyKnownFont or bool(known)
 					unknown.append((i, text))
 				continue

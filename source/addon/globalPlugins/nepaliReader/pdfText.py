@@ -231,8 +231,14 @@ _NORM = str.maketrans({"\xbf": "'", "\u2018": "'", "\u2019": "'", "\u201c": '"',
 	"\u2013": "-", "\u2014": "-"})
 
 
+_LATIN_EXT_JUNK = re.compile(r"[\u0100-\u02ff]+")
+
+
 def matchKey(s):
-	return keyOf(s).translate(_NORM)
+	k = keyOf(s).translate(_NORM)
+	if any(isDeva(c) for c in k):
+		k = _LATIN_EXT_JUNK.sub("", k)
+	return k
 
 
 # Preeti keys of signs drawn without width, over or under a letter (ू ु ं ँ ृ ् े र् ्र ै)
