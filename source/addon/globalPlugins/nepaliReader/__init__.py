@@ -1433,6 +1433,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		# Translators: menu item to check for updates
 		itemUpdate = menu.Append(wx.ID_ANY, _("&Check for updates..."))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, lambda e: self._onCheckUpdates(), itemUpdate)
+		# Translators: menu item to report a reading problem
+		itemReport = menu.Append(wx.ID_ANY, _("&Report problem..."))
+		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, lambda e: self._onReportProblem(), itemReport)
 		# Translators: menu item
 		item = menu.Append(wx.ID_ANY, _("&Settings... (NVDA+Ctrl+L)"))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self._onMenuSettings, item)
@@ -1443,6 +1446,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def _onCheckUpdates(self):
 		from . import updater
 		updater.checkUpdate(manual=True, configRef=conf())
+
+	def _onReportProblem(self):
+		from . import problemReporter
+		wx.CallAfter(
+			problemReporter.showReportDialog,
+			plugin=self,
+			confDict=dict(conf()),
+			enabled=isOn(),
+			copyFn=_ownCopy,
+		)
 
 	def _removeMenu(self):
 		try:
@@ -4482,6 +4495,29 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		t0 = time.perf_counter()
 		fields = self._convertFieldsInner(info, formatConfig, c, unit=unit)
 		took = time.perf_counter() - t0
+		try:
+			from . import problemReporter
+			after = "".join(f for f in fields if isinstance(f, str))
+			fnames = [f.field.get("font-name") for f in fields if isinstance(f, textInfos.FieldCommand) and f.command == "formatChange" and f.field and f.field.get("font-name")]
+			st = self._pdfs.get_(self._foregroundKey())
+			p_fonts = []
+			if st and getattr(st, "index", None) and getattr(st.index, "stats", None):
+				p_fonts = [fn for fn, _u in (st.index.stats.get("fonts") or [])]
+			title = getattr(getattr(info, "obj", None), "name", "") or (st.title if st else "")
+			problemReporter.record(
+				app=_appName(info.obj),
+				title=title,
+				isPdf=self._isPdfWindow(info.obj),
+				pdfStatus=st.status if st else None,
+				pdfFonts=p_fonts,
+				fontNames=fnames,
+				mode=c.get("mode", ""),
+				unit=unit,
+				raw=self._lastRaw or "",
+				readAs=after,
+			)
+		except Exception:
+			pass
 		if took > 0.05:
 			diag.write("slow read %dms app=%s | %r" % (took * 1000, _appName(info.obj), (self._lastRaw or "")[:70]))
 		return fields
