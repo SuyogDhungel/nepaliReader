@@ -1642,6 +1642,20 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		t0 = time.perf_counter()
 		out = self._filterSpeechSequenceInner(speechSequence)
 		took = time.perf_counter() - t0
+		try:
+			from . import problemReporter
+			before_s = "".join(x for x in speechSequence if isinstance(x, str))
+			after_s = "".join(x for x in out if isinstance(x, str))
+			if after_s.strip():
+				fg = api.getForegroundObject()
+				problemReporter.recordSpoken(
+					before_s,
+					after_s,
+					app=_appName(fg) if fg else "",
+					title=getattr(fg, "name", "") if fg else "",
+				)
+		except Exception:
+			pass
 		if took > 0.03:
 			diag.write("slow speech filter %dms | %r" % (took * 1000, "".join(x for x in speechSequence if isinstance(x, str))[:70]))
 		return out

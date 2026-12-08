@@ -56,6 +56,37 @@ def record(app="", title="", isPdf=False, pdfStatus=None, pdfFonts=None, fontNam
 		_RECENT.append(entry)
 
 
+def recordSpoken(before, after, app="", title=""):
+	"""Update the latest reading entry with the exact final spoken text after speech filtering,
+	or record a direct speech-filtered utterance if no TextInfo entry was recorded."""
+	b = (before or "").strip()
+	a = (after or "").strip()
+	if not a or "Report Problem - Nepali Reader" in title or a.startswith("Report has been submitted"):
+		return
+	with _LOCK:
+		if _RECENT:
+			last = _RECENT[-1]
+			if last["readAs"] == b or last["raw"] == b or last["readAs"] in a or a in last["readAs"]:
+				if b != a:
+					last["readAs"] = a[:220]
+				return
+			if last["raw"] == b[:220] and last["readAs"] == a[:220]:
+				return
+		_RECENT.append({
+			"ts": time.strftime("%H:%M:%S"),
+			"app": app or "",
+			"title": (title or "")[:120],
+			"isPdf": False,
+			"pdfStatus": None,
+			"pdfFonts": [],
+			"fontNames": [],
+			"mode": "speech",
+			"unit": "speech",
+			"raw": b[:220],
+			"readAs": a[:220],
+		})
+
+
 def recentEntries():
 	with _LOCK:
 		return list(_RECENT)

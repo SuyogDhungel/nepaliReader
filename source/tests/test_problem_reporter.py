@@ -45,6 +45,13 @@ class TestProblemReporter(unittest.TestCase):
 		self.assertIn('नेपाल', rep)
 		self.assertIn('प्र।स।', rep)
 
+	def test_record_spoken_updates_final_output(self):
+		problemReporter.record(app='chrome', title='doc.pdf', raw='abc', readAs='प्र।स।')
+		problemReporter.recordSpoken('प्र।स।', 'प्र.स.', app='chrome', title='doc.pdf')
+		entries = problemReporter.recentEntries()
+		self.assertEqual(len(entries), 1)
+		self.assertEqual(entries[0]['readAs'], 'प्र.स.')
+
 	def test_submit_online_and_offline(self):
 		problemReporter.record(app='chrome', title='test.pdf', raw='abc', readAs='नेपाल')
 		posted = []
