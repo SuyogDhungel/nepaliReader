@@ -1183,6 +1183,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 					pass
 		except Exception:
 			log.debugWarning("Nepali Reader: gesture check failed", exc_info=True)
+		try:
+			from . import fontInstaller
+			fontInstaller.ensureInstalledAsync()
+		except Exception:
+			log.debugWarning("Nepali Reader: font installer failed", exc_info=True)
 
 	# ------------------------------------------------------------------
 	# switching on and off (NVDA+Ctrl+Shift+Space, the menu, the settings)

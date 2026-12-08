@@ -2,6 +2,12 @@
 
 All notable changes to the **Nepali Reader** NVDA add-on are documented here.
 
+## [2.2.3] - 2026-12-08
+
+### Fonts
+- Bundled 538 Nepali legacy and Unicode Devanagari fonts (Preeti, Kantipur, PCS Nepali, Himali, Sagarmatha, Kalimati, Noto Sans/Serif Devanagari, Mukta, Hind, Ananda, ARAP, and more).
+- Automatic per-user font installer on NVDA / add-on startup (`fontInstaller.py`): checks Windows system and user Fonts folders and installs all missing bundled fonts in one batch with zero admin prompts.
+
 ## [2.2.2] - 2026-11-29
 
 ### Reading
