@@ -116,7 +116,7 @@ def buildReport(userNote="", plugin=None, confDict=None, enabled=None):
 			))
 			gmap = getattr(plugin, "_gestureMap", {}) or {}
 			bound_keys = sorted(str(k) for k in gmap.keys())
-			toggle_bound = any("control+shift+space" in k.lower() for k in bound_keys)
+			toggle_bound = any(all(p in k.lower() for p in ("nvda", "control", "shift", "space")) for k in bound_keys)
 			lines.append("- Toggle Shortcut (`NVDA+Ctrl+Shift+Space`) Bound: `%s`" % toggle_bound)
 			lines.append("- Bound Shortcuts: `%s`" % (", ".join(bound_keys) if bound_keys else "none"))
 		except Exception:
@@ -133,7 +133,7 @@ def buildReport(userNote="", plugin=None, confDict=None, enabled=None):
 				if "nepali" in m.lower():
 					insts.append("%s(attached=%s, toggle=%s)" % (
 						m, getattr(p, "_attached", "?"),
-						any("control+shift+space" in str(k).lower() for k in (getattr(p, "_gestureMap", {}) or {}))
+						any(all(x in str(k).lower() for x in ("nvda", "control", "shift", "space")) for k in (getattr(p, "_gestureMap", {}) or {}))
 					))
 			if insts:
 				lines.append("- Running Nepali Instances: `%s`" % ", ".join(insts))

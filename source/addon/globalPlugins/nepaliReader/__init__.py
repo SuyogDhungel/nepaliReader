@@ -4477,29 +4477,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	# conversion of one TextInfo's fields
 	# ------------------------------------------------------------------
 
-	def _convertFields(self, info, formatConfig, unit=None):
-		c = conf()
-		if not isOn():
-			return info.getTextWithFields(formatConfig)
-		_MEMO.begin()
-		if diag.wanted():
-			# (the text NVDA gave is kept from the conversion: asking the document again cost a
-			# second read of every line)
-			self._lastRaw = None
-			t0 = time.perf_counter()
-			fields = self._convertFieldsInner(info, formatConfig, c, unit=unit)
-			took = (time.perf_counter() - t0) * 1000
-			before = self._lastRaw if self._lastRaw is not None else "?"
-			after = "".join(f for f in fields if isinstance(f, str))
-			st = self._pdfs.get_(self._foregroundKey())
-			# (how long the add-on took for this line, so a slow moment can be found in the log)
-			diag.write("read %dms app=%s pdf=%s pdfState=%s mode=%s ready=%s | %r -> %r" % (
-				took, _appName(info.obj), self._isPdfWindow(info.obj), st.status if st else None,
-				c["mode"], self._ready, (before or "")[:70], after[:70]))
-			return fields
-		t0 = time.perf_counter()
-		fields = self._convertFieldsInner(info, formatConfig, c, unit=unit)
-		took = time.perf_counter() - t0
+	def _recordRead(self, info, fields, c, unit):
 		try:
 			from . import problemReporter
 			after = "".join(f for f in fields if isinstance(f, str))
@@ -4523,6 +4501,32 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			)
 		except Exception:
 			pass
+
+	def _convertFields(self, info, formatConfig, unit=None):
+		c = conf()
+		if not isOn():
+			return info.getTextWithFields(formatConfig)
+		_MEMO.begin()
+		if diag.wanted():
+			# (the text NVDA gave is kept from the conversion: asking the document again cost a
+			# second read of every line)
+			self._lastRaw = None
+			t0 = time.perf_counter()
+			fields = self._convertFieldsInner(info, formatConfig, c, unit=unit)
+			took = (time.perf_counter() - t0) * 1000
+			before = self._lastRaw if self._lastRaw is not None else "?"
+			after = "".join(f for f in fields if isinstance(f, str))
+			st = self._pdfs.get_(self._foregroundKey())
+			# (how long the add-on took for this line, so a slow moment can be found in the log)
+			diag.write("read %dms app=%s pdf=%s pdfState=%s mode=%s ready=%s | %r -> %r" % (
+				took, _appName(info.obj), self._isPdfWindow(info.obj), st.status if st else None,
+				c["mode"], self._ready, (before or "")[:70], after[:70]))
+			self._recordRead(info, fields, c, unit)
+			return fields
+		t0 = time.perf_counter()
+		fields = self._convertFieldsInner(info, formatConfig, c, unit=unit)
+		took = time.perf_counter() - t0
+		self._recordRead(info, fields, c, unit)
 		if took > 0.05:
 			diag.write("slow read %dms app=%s | %r" % (took * 1000, _appName(info.obj), (self._lastRaw or "")[:70]))
 		return fields
