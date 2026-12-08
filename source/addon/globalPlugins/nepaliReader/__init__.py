@@ -5131,7 +5131,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		def _isFallbackPreetiPiece(txt, prev_was_legacy, next_is_legacy):
 			if not txt or devanagariRepair.hasDevanagari(txt):
 				return False
-			if not all(ord(ch) < 128 or ch in "÷–—‘’“”" for ch in txt):
+			if not all(ord(ch) < 256 or ch in legacyFonts.PREETI_MAP or ch in "÷–—‘’“”ˆ˜•…‰‹›" for ch in txt):
 				return False
 			# Glued directly to a legacy run without whitespace, or pure punctuation/Preeti symbol keys
 			if prev_was_legacy and not txt[:1].isspace():
@@ -5209,6 +5209,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				midWord = cur is not None and not out[cur[1][-1]][-1:].isspace() and not item[:1].isspace()
 				if cur is not None and cur[0] == key and lastWasText and midWord:
 					cur[1].append(i)
+				elif legacy_key is not None and groups and groups[-1][0] == key and key[1] is not None and item.strip() in (".", "÷") and len(groups[-1][1]) >= 1:
+					# Keep trailing Preeti danda (.) or slash (÷) with the preceding legacy word across a space
+					if cur is not None and out[cur[1][-1]].isspace() and len(groups) >= 2 and groups[-2][0] == key:
+						groups[-2][1].extend(cur[1])
+						groups.pop()
+						cur = groups[-1]
+						cur[1].append(i)
+					else:
+						cur = (key, [i])
+						groups.append(cur)
 				else:
 					cur = (key, [i])
 					groups.append(cur)
