@@ -5500,7 +5500,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			elif mode == "always":
 				convert[i] = (self._inContext() or c["encoding"], False)
 			elif known == "unicode":
-				continue  # Mangal, Kalimati, Nirmala...: real Unicode text
+				if devanagariRepair.hasDevanagari(text):
+					continue  # Mangal, Kalimati, Nirmala...: real Unicode text
+				if not any(ch.isascii() and ch.isalpha() for ch in text):
+					if ctxEnc and not self._docState().isUnicodeDocument and any(ch in "!@#$%^&*()+=~`_{}[]\\|/<>?0123456789." for ch in text):
+						symRuns.append((i, text, ctxEnc))
+					continue
+				if detector.looksLegacy(text, ctxEnc or c["encoding"], context=bool(ctxEnc)):
+					unknown.append((i, text))
+				continue
 			elif devanagariRepair.hasDevanagari(text):
 				if any(ch.isascii() and ch.isalpha() for ch in text) or any(detector.isPreetiSymbolNumber(w) for w in text.split()):
 					anyKnownFont = anyKnownFont or bool(known)
