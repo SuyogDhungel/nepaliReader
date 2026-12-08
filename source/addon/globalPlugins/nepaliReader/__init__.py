@@ -1449,10 +1449,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	def _onReportProblem(self):
 		from . import problemReporter
+		try:
+			c = conf()
+			confDict = {k: c[k] for k in c.keys()}
+		except Exception:
+			confDict = {}
 		wx.CallAfter(
 			problemReporter.showReportDialog,
 			plugin=self,
-			confDict=dict(conf()),
+			confDict=confDict,
 			enabled=isOn(),
 			copyFn=_ownCopy,
 		)
