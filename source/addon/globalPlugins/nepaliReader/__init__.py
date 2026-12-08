@@ -1162,6 +1162,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._dictLoading = False
 		self._attached = False
 		self._generation = 0  # changes at every switch on and off: work of an earlier period stops
+		self._retireOlderInstances()
 		_switchSync[0] = self._applySwitch
 		if isOn():
 			self._attach()
@@ -1321,6 +1322,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 		for ident in list(getattr(self, "_gestureMap", {}).keys()):
 			key = norm(ident)
+			if key == norm("kb:NVDA+control+shift+space"):
+				continue
 			taken = None
 			if key in ("kb:control+c", "kb:c+control") and hasClipAddon:
 				taken = "clipspeak"
@@ -1352,6 +1355,48 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				except Exception:
 					pass
 				log.info("Nepali Reader: %s is already used by %s, so it was left free" % (ident, taken))
+
+	def _retireOlderInstances(self):
+		"""Ensure no older or embedded Nepali Reader instance keeps running or steals gestures."""
+		try:
+			import sys
+			for p in list(getattr(globalPluginHandler, "runningPlugins", []) or []):
+				if p is self:
+					continue
+				modName = type(p).__module__ or ""
+				isReader = (
+					modName.endswith(("nepaliReader", "nepaliEspeakReader"))
+					or ".nepaliReader." in modName
+					or ".nepaliEspeakReader." in modName
+					or (hasattr(p, "script_toggleNepaliMode") and hasattr(p, "_patchTextInfoSpeech"))
+				)
+				if not isReader:
+					continue
+				mod = sys.modules.get(modName)
+				if mod is not None and hasattr(mod, "_DEFER"):
+					try:
+						mod._DEFER[0] = True
+					except Exception:
+						pass
+				for fn in ("_detach", "_unpatch", "terminate"):
+					try:
+						if hasattr(p, fn):
+							getattr(p, fn)()
+					except Exception:
+						pass
+				try:
+					p.removeGestureBinding("kb:NVDA+control+shift+space")
+				except Exception:
+					pass
+				try:
+					if hasattr(p, "_gestureMap"):
+						for k in list(p._gestureMap.keys()):
+							if "control+shift+space" in str(k).lower():
+								p._gestureMap.pop(k, None)
+				except Exception:
+					pass
+		except Exception:
+			log.debugWarning("Nepali Reader: could not retire older instance", exc_info=True)
 
 	def terminate(self):
 		_switchSync[0] = lambda: None
@@ -1417,10 +1462,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def _toggleEnabled(self):
 		c = conf()
 		newVal = not isOn()
-		if newVal and c["mode"] == "off":
-			c["mode"] = c["lastOnMode"]
+		if newVal:
+			if c.get("mode") == "off":
+				last = c.get("lastOnMode", "auto")
+				c["mode"] = "auto" if not last or last == "off" else last
 		# attaches to NVDA when switched on, removes every hook and stops all work when switched off
 		setOn(newVal)
+		if newVal and not self._attached:
+			self._attach()
 		self._cache.clear()
 		self._clearContext()
 		self._syncMenu()

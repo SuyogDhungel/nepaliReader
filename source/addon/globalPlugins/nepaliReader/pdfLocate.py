@@ -208,7 +208,30 @@ def _adobeRecent(name):
 
 def _searchFolders(name, limit=40000):
 	home = os.path.expanduser("~")
-	roots = [os.path.join(home, d) for d in ("Downloads", "Desktop", "Documents", "OneDrive")]
+	candidates = [os.path.join(home, d) for d in ("Downloads", "Desktop", "Documents", "OneDrive")]
+	for env_var in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+		val = os.environ.get(env_var)
+		if val:
+			candidates.append(val)
+	try:
+		import winreg
+		with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+			for reg_name in ("Personal", "Desktop", "{374DE290-123F-4565-9164-39C4925E467B}"):
+				try:
+					val, _ = winreg.QueryValueEx(k, reg_name)
+					if isinstance(val, str) and val:
+						candidates.append(os.path.expandvars(val))
+				except OSError:
+					pass
+	except Exception:
+		pass
+	roots = []
+	seen_roots = set()
+	for r in candidates:
+		nr = os.path.normcase(os.path.abspath(r))
+		if nr not in seen_roots:
+			seen_roots.add(nr)
+			roots.append(r)
 	seen = 0
 	lname = name.lower()
 	for root in roots:
