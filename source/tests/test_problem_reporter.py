@@ -47,31 +47,30 @@ class TestProblemReporter(unittest.TestCase):
 
 	def test_submit_online_and_offline(self):
 		problemReporter.record(app='chrome', title='test.pdf', raw='abc', readAs='नेपाल')
-		opened = []
+		posted = []
 		copied = []
 		msgs = []
 		ok, _rep = problemReporter.submitReport(
 			userNote='Wrong output',
-			onlineCheckFn=lambda: True,
-			openUrlFn=lambda u: opened.append(u),
+			postFn=lambda r: posted.append(r),
 			copyFn=lambda t: copied.append(t),
 			notifyFn=lambda m: msgs.append(m),
 		)
 		self.assertTrue(ok)
-		self.assertEqual(len(opened), 1)
-		self.assertTrue(opened[0].startswith(problemReporter.REPO_ISSUES_NEW + '?'))
+		self.assertEqual(len(posted), 1)
+		self.assertIn('Wrong output', posted[0])
 		self.assertEqual(len(copied), 1)
 		self.assertIn('Report has been submitted', msgs[0])
 
-		opened.clear()
+		def fail_post(_r):
+			raise OSError('offline')
+
 		msgs.clear()
 		ok2, _rep2 = problemReporter.submitReport(
-			onlineCheckFn=lambda: False,
-			openUrlFn=lambda u: opened.append(u),
+			postFn=fail_post,
 			notifyFn=lambda m: msgs.append(m),
 		)
 		self.assertFalse(ok2)
-		self.assertEqual(opened, [])
 		self.assertIn('offline', msgs[0].lower())
 
 

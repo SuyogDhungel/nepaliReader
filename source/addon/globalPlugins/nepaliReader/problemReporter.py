@@ -2,13 +2,13 @@
 # Nepali Reader for NVDA - in-memory reading trace buffer and GitHub problem reporter.
 
 from collections import deque
+import json
 import os
 import platform
 import threading
 import time
 import urllib.parse
 import urllib.request
-import webbrowser
 
 try:
 	import wx
@@ -25,6 +25,7 @@ except ImportError:
 	def _(s):
 		return s
 
+REPORT_ENDPOINT = "http://130.210.108.248/nepali-reader-report"
 REPO_ISSUES_NEW = "https://github.com/SuyogDhungel/nepaliReader/issues/new"
 _RECENT = deque(maxlen=15)
 _LOCK = threading.Lock()
@@ -177,31 +178,40 @@ def buildIssueUrl(reportText, title="Problem Report (Nepali Reader)"):
 	return "%s?%s" % (REPO_ISSUES_NEW, qs)
 
 
-def isOnline(timeout=4.0):
-	try:
-		req = urllib.request.Request("https://github.com/SuyogDhungel/nepaliReader", method="HEAD", headers={"User-Agent": "NepaliReader"})
-		with urllib.request.urlopen(req, timeout=timeout) as r:
-			return 200 <= getattr(r, "status", 200) < 400
-	except Exception:
-		return False
+def _postReport(reportText, timeout=6.0):
+	payload = json.dumps({
+		"version": _addonVersion(),
+		"report": reportText,
+	}).encode("utf-8")
+	req = urllib.request.Request(
+		REPORT_ENDPOINT,
+		data=payload,
+		method="POST",
+		headers={
+			"Content-Type": "application/json; charset=utf-8",
+			"User-Agent": "NepaliReader/" + _addonVersion(),
+		},
+	)
+	with urllib.request.urlopen(req, timeout=timeout) as r:
+		if not (200 <= getattr(r, "status", 200) < 300):
+			raise RuntimeError("HTTP %s" % getattr(r, "status", "?"))
+		return r.read().decode("utf-8", "replace")
 
 
-def submitReport(userNote="", plugin=None, confDict=None, enabled=None, onlineCheckFn=None, openUrlFn=None, copyFn=None, notifyFn=None):
+def submitReport(userNote="", plugin=None, confDict=None, enabled=None, postFn=None, copyFn=None, notifyFn=None):
 	report = buildReport(userNote=userNote, plugin=plugin, confDict=confDict, enabled=enabled)
 	if copyFn:
 		try:
 			copyFn(report)
 		except Exception:
 			pass
-	online = (onlineCheckFn or isOnline)()
-	if online:
-		url = buildIssueUrl(report)
-		(openUrlFn or webbrowser.open)(url)
+	try:
+		(postFn or _postReport)(report)
 		if notifyFn:
 			notifyFn(_("Report has been submitted. It will be fixed soon."))
 		return True, report
-	else:
-		# Save fallback file locally when offline
+	except Exception:
+		# Save fallback file locally when offline or unreachable
 		try:
 			import globalVars
 			base = globalVars.appArgs.configPath
