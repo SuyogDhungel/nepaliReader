@@ -5114,8 +5114,88 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def _mergeRuns(fields):
 		"""Word and other apps cut a line into pieces at spelling-error marks, bookmarks and similar
 		format changes. A Preeti/Devanagari word cut in the middle cannot be converted, so the pieces
-		of one line that share the same font are joined into the first piece."""
+		of one line that share the same font are joined into the first piece.
+		Also handles Word's editable-mode font fallback where Preeti punctuation/symbol keys
+		(] / : " [ { ; + .) get tagged as Mangal or another non-legacy font mid-word or on a Preeti line."""
 		out = list(fields)
+		# Detect if this field list has an active legacy font (e.g. Preeti)
+		legacy_key = None
+		for item in out:
+			if isinstance(item, textInfos.FieldCommand) and item.command == "formatChange":
+				name = _fontName(item.field)
+				enc = legacyFonts.encodingForFontName(name) if name else None
+				if enc:
+					legacy_key = ((name or "").split(",")[0].strip().lower() or None, enc)
+					break
+
+		def _isFallbackPreetiPiece(txt, prev_was_legacy, next_is_legacy):
+			if not txt or devanagariRepair.hasDevanagari(txt):
+				return False
+			if not all(ord(ch) < 128 or ch in "÷–—‘’“”" for ch in txt):
+				return False
+			# Glued directly to a legacy run without whitespace, or pure punctuation/Preeti symbol keys
+			if prev_was_legacy and not txt[:1].isspace():
+				return True
+			if next_is_legacy and not txt[-1:].isspace():
+				return True
+			stripped = txt.strip()
+			if stripped and not any(ch.isalpha() for ch in stripped):
+				return True
+			return False
+
+		if legacy_key is not None:
+			# Map each item index to its effective (fontLower, enc)
+			eff_keys = []
+			cur_k = (None, None)
+			for item in out:
+				if isinstance(item, textInfos.FieldCommand) and item.command == "formatChange":
+					name = _fontName(item.field)
+					cur_k = ((name or "").split(",")[0].strip().lower() or None, legacyFonts.encodingForFontName(name) if name else None)
+				elif not (isinstance(item, str) or (isinstance(item, textInfos.FieldCommand) and item.command == "formatChange")):
+					cur_k = (None, None)
+				eff_keys.append(cur_k)
+
+			# Replace formatChange fields for fallback-split ASCII pieces so _convertFieldList sees legacy encoding
+			new_out = []
+			cur_k = (None, None)
+			last_fc_idx = None
+			for idx_i, item in enumerate(out):
+				if isinstance(item, textInfos.FieldCommand) and item.command == "formatChange":
+					name = _fontName(item.field)
+					cur_k = ((name or "").split(",")[0].strip().lower() or None, legacyFonts.encodingForFontName(name) if name else None)
+					last_fc_idx = len(new_out)
+					new_out.append(item)
+				elif isinstance(item, str) and cur_k[1] is None and item:
+					# Check adjacent text items
+					prev_leg = False
+					for j in range(idx_i - 1, -1, -1):
+						if isinstance(out[j], str) and out[j]:
+							prev_leg = eff_keys[j][1] is not None
+							break
+						elif not isinstance(out[j], textInfos.FieldCommand) or out[j].command != "formatChange":
+							break
+					next_leg = False
+					for j in range(idx_i + 1, len(out)):
+						if isinstance(out[j], str) and out[j]:
+							next_leg = eff_keys[j][1] is not None
+							break
+						elif not isinstance(out[j], textInfos.FieldCommand) or out[j].command != "formatChange":
+							break
+					if _isFallbackPreetiPiece(item, prev_leg, next_leg):
+						# Inherit legacy font for this piece
+						if last_fc_idx is not None:
+							fcopy = dict(new_out[last_fc_idx].field or {})
+							fcopy["font-name"] = legacy_key[0]
+							new_out[last_fc_idx] = textInfos.FieldCommand("formatChange", fcopy)
+						else:
+							new_out.append(textInfos.FieldCommand("formatChange", {"font-name": legacy_key[0]}))
+						cur_k = legacy_key
+					new_out.append(item)
+				else:
+					last_fc_idx = None
+					new_out.append(item)
+			out = new_out
+
 		groups = []
 		cur = None
 		key = (None, None)
