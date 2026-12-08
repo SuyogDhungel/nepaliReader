@@ -378,7 +378,10 @@ def _flush(run, converter):
 	trail = ""
 	while run and run[-1].isspace():
 		trail = run.pop() + trail
-	return converter("".join(run)) + trail
+	s = "".join(run)
+	if len(s) >= 2 and s.startswith("`") and s.endswith("`"):
+		return "`" + converter(s[1:-1]) + "`" + trail
+	return converter(s) + trail
 
 
 # words and phrases NVDA itself speaks for controls; never converted when they are the whole utterance

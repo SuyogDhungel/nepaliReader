@@ -160,11 +160,11 @@ def buildReport(userNote="", plugin=None, confDict=None, enabled=None):
 				pdf_info += "(%s)" % e["pdfStatus"]
 			if e["pdfFonts"]:
 				pdf_info += " pdfFonts=[%s]" % ", ".join(str(x) for x in e["pdfFonts"][:6])
-			lines.append("%d. **[%s] %s** | `%s` | font=`%s` | %s | mode=`%s`" % (
+			lines.append("%d. [%s] %s | %s | font=%s | %s | mode=%s" % (
 				i, e["ts"], e["app"] or "?", e["title"] or "?", fonts_info, pdf_info, e["mode"]
 			))
-			lines.append("   - Raw: `%s`" % e["raw"].replace("`", "'"))
-			lines.append("   - Read: `%s`" % e["readAs"].replace("`", "'"))
+			lines.append("   Raw: %s" % e["raw"])
+			lines.append("   Read: %s" % e["readAs"])
 	return "\n".join(lines)
 
 
