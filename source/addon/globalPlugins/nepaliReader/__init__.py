@@ -5166,18 +5166,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 					last_fc_idx = len(new_out)
 					new_out.append(item)
 				elif isinstance(item, str) and cur_k[1] is None and item:
-					# Check adjacent text items
+					# Check adjacent text items: only a piece that touches the legacy text, with no
+					# space between, is part of its word (an English word after a space is not)
 					prev_leg = False
 					for j in range(idx_i - 1, -1, -1):
 						if isinstance(out[j], str) and out[j]:
-							prev_leg = eff_keys[j][1] is not None
+							prev_leg = eff_keys[j][1] is not None and not out[j][-1:].isspace()
 							break
 						elif not isinstance(out[j], textInfos.FieldCommand) or out[j].command != "formatChange":
 							break
 					next_leg = False
 					for j in range(idx_i + 1, len(out)):
 						if isinstance(out[j], str) and out[j]:
-							next_leg = eff_keys[j][1] is not None
+							next_leg = eff_keys[j][1] is not None and not out[j][:1].isspace()
 							break
 						elif not isinstance(out[j], textInfos.FieldCommand) or out[j].command != "formatChange":
 							break
